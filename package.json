@@ -2,6 +2,7 @@
   "name": "smart-attendance-system",
   "private": true,
   "version": "0.0.0",
+  "description": "A project on taking attendance and showing records for both teachers and students",
   "type": "module",
   "scripts": {
     "dev": "vite",
