@@ -1,20 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
-// import { supabase } from "../../lib/supabase";
 import "../../styles/teacher.css";
 
 export default function TeacherLogin() {
-  const { state, setAuth } = useApp();
+  const { state, setState, setAuth } = useApp();
   const navigate = useNavigate();
 
   const [isSignUp, setIsSignUp] = useState(false);
 
-  // Login state
   const [teacherId, setTeacherId] = useState("");
   const [password, setPassword] = useState("");
 
-  // Sign-up state
   const [regId, setRegId] = useState("");
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
@@ -22,79 +19,58 @@ export default function TeacherLogin() {
 
   const [message, setMessage] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
-  const [loading, setLoading] = useState(false);
 
-  const handleLogin = async (e) => {
+  const handleLogin = (e) => {
     e.preventDefault();
     setMessage("");
     setIsSuccess(false);
-    setLoading(true);
 
     const cleanId = teacherId.trim();
+    const foundTeacher = state.teachers.find(
+      (t) => t.id.toLowerCase() === cleanId.toLowerCase() && t.password === password
+    );
 
-    const { data, error } = await supabase
-      .from("teachers")
-      .select("*")
-      .ilike("teacher_code", cleanId)
-      .eq("password", password)
-      .maybeSingle();
-
-    setLoading(false);
-
-    if (error || !data) {
+    if (!foundTeacher) {
       setMessage("Invalid Teacher ID or password.");
       return;
     }
 
-    setAuth({ role: "teacher", user: data });
+    setAuth({ role: "teacher", user: foundTeacher });
     navigate("/teacher/dashboard");
   };
 
-  const handleSignUp = async (e) => {
+  const handleSignUp = (e) => {
     e.preventDefault();
     setMessage("");
     setIsSuccess(false);
-    setLoading(true);
 
     const cleanCode = regId.trim().toUpperCase();
     const cleanEmail = regEmail.trim().toLowerCase();
 
-    const { data: existing } = await supabase
-      .from("teachers")
-      .select("id")
-      .or(`teacher_code.eq.${cleanCode},email.eq.${cleanEmail}`)
-      .maybeSingle();
+    const exists = state.teachers.some(
+      (t) => t.id.toLowerCase() === cleanCode.toLowerCase() || t.email.toLowerCase() === cleanEmail
+    );
 
-    if (existing) {
-      setLoading(false);
+    if (exists) {
       setMessage("A teacher account with this ID or email already exists.");
       return;
     }
 
-    const { data: created, error } = await supabase
-      .from("teachers")
-      .insert([
-        {
-          teacher_code: cleanCode,
-          name: regName.trim(),
-          email: cleanEmail,
-          department: state.selectedDept,
-          password: regPassword,
-        },
-      ])
-      .select()
-      .single();
+    const newTeacher = {
+      id: cleanCode,
+      name: regName.trim(),
+      email: cleanEmail,
+      password: regPassword,
+    };
 
-    setLoading(false);
-
-    if (error) {
-      setMessage(error.message || "Could not create teacher account.");
-      return;
-    }
+    setState((prev) => ({
+      ...prev,
+      teachers: [...prev.teachers, newTeacher],
+    }));
 
     setIsSuccess(true);
     setMessage("Account created! Signing you in...");
-    setAuth({ role: "teacher", user: created });
+    setAuth({ role: "teacher", user: newTeacher });
     navigate("/teacher/dashboard");
   };
 
@@ -144,8 +120,8 @@ export default function TeacherLogin() {
               <p className={`teacher-message ${isSuccess ? "success" : ""}`}>{message}</p>
             )}
 
-            <button type="submit" className="teacher-primary-btn" disabled={loading}>
-              {loading ? "Signing in..." : "Login"}
+            <button type="submit" className="teacher-primary-btn">
+              Login
             </button>
           </form>
         ) : (
@@ -203,8 +179,8 @@ export default function TeacherLogin() {
               <p className={`teacher-message ${isSuccess ? "success" : ""}`}>{message}</p>
             )}
 
-            <button type="submit" className="teacher-primary-btn" disabled={loading}>
-              {loading ? "Creating account..." : "Create Teacher Account"}
+            <button type="submit" className="teacher-primary-btn">
+              Create Teacher Account
             </button>
           </form>
         )}

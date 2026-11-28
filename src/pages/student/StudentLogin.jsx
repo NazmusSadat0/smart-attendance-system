@@ -1,20 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
-// import { supabase } from "../../lib/supabase";
 import "../../styles/student.css";
 
 export default function StudentLogin() {
-  const { state, setAuth } = useApp();
+  const { state, setState, setAuth } = useApp();
   const navigate = useNavigate();
 
   const [isSignUp, setIsSignUp] = useState(false);
 
-  // Login state
   const [roll, setRoll] = useState("");
   const [password, setPassword] = useState("");
 
-  // Sign-up state
   const [regRoll, setRegRoll] = useState("");
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
@@ -22,9 +19,8 @@ export default function StudentLogin() {
   const [regPassword, setRegPassword] = useState("");
 
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
 
-  const handleLogin = async (e) => {
+  const handleLogin = (e) => {
     e.preventDefault();
     setError("");
     const cleanRoll = roll.trim();
@@ -34,26 +30,20 @@ export default function StudentLogin() {
       return;
     }
 
-    setLoading(true);
-    const { data, error: dbError } = await supabase
-      .from("students")
-      .select("*")
-      .eq("roll", cleanRoll)
-      .eq("password", password)
-      .maybeSingle();
+    const foundStudent = state.students.find(
+      (s) => s.roll === cleanRoll && s.password === password
+    );
 
-    setLoading(false);
-
-    if (dbError || !data) {
+    if (!foundStudent) {
       setError("Invalid roll number or password.");
       return;
     }
 
-    setAuth({ role: "student", user: data });
+    setAuth({ role: "student", user: foundStudent });
     navigate("/student/dashboard");
   };
 
-  const handleSignUp = async (e) => {
+  const handleSignUp = (e) => {
     e.preventDefault();
     setError("");
     const cleanRoll = regRoll.trim();
@@ -64,43 +54,33 @@ export default function StudentLogin() {
       return;
     }
 
-    setLoading(true);
+    const exists = state.students.some(
+      (s) => s.roll === cleanRoll || s.email.toLowerCase() === cleanEmail
+    );
 
-    const { data: existing } = await supabase
-      .from("students")
-      .select("id")
-      .or(`roll.eq.${cleanRoll},email.eq.${cleanEmail}`)
-      .maybeSingle();
-
-    if (existing) {
-      setLoading(false);
+    if (exists) {
       setError("A student with this roll number or email already exists.");
       return;
     }
 
-    const { data: created, error: insertError } = await supabase
-      .from("students")
-      .insert([
-        {
-          roll: cleanRoll,
-          name: regName.trim(),
-          email: cleanEmail,
-          department: state.selectedDept,
-          session: regSession.trim() || state.context.session,
-          password: regPassword,
-        },
-      ])
-      .select()
-      .single();
+    const newStudent = {
+      roll: cleanRoll,
+      name: regName.trim(),
+      email: cleanEmail,
+      dept: state.selectedDept,
+      session: regSession.trim() || state.context.session,
+      password: regPassword,
+      enrolledCourses: [],
+      attendance: {},
+      comments: {},
+    };
 
-    setLoading(false);
+    setState((prev) => ({
+      ...prev,
+      students: [...prev.students, newStudent],
+    }));
 
-    if (insertError) {
-      setError(insertError.message || "Could not register student.");
-      return;
-    }
-
-    setAuth({ role: "student", user: created });
+    setAuth({ role: "student", user: newStudent });
     navigate("/student/dashboard");
   };
 
@@ -157,10 +137,9 @@ export default function StudentLogin() {
             <button
               className="stu-btn"
               type="submit"
-              disabled={loading}
               style={{ width: "100%", marginTop: "22px" }}
             >
-              {loading ? "Signing in..." : "Sign in"}
+              Sign in
             </button>
 
             <button
@@ -260,10 +239,9 @@ export default function StudentLogin() {
             <button
               className="stu-btn"
               type="submit"
-              disabled={loading}
               style={{ width: "100%", marginTop: "22px" }}
             >
-              {loading ? "Creating account..." : "Create Account"}
+              Create Account
             </button>
 
             <button
