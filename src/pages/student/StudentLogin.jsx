@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
+import { supabase } from "../../lib/supabase";
 import "../../styles/student.css";
 
 export default function StudentLogin() {
-  const { state, setState, setAuth } = useApp();
+  const { state, setAuth, syncFromSupabase } = useApp();
   const navigate = useNavigate();
 
   const [isSignUp, setIsSignUp] = useState(false);
@@ -19,8 +20,9 @@ export default function StudentLogin() {
   const [regPassword, setRegPassword] = useState("");
 
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
     const cleanRoll = roll.trim();
@@ -30,20 +32,41 @@ export default function StudentLogin() {
       return;
     }
 
-    const foundStudent = state.students.find(
-      (s) => s.roll === cleanRoll && s.password === password
-    );
-
-    if (!foundStudent) {
-      setError("Invalid roll number or password.");
+    if (!supabase) {
+      setError("Supabase is not configured. Check your .env file.");
       return;
     }
 
-    setAuth({ role: "student", user: foundStudent });
-    navigate("/student/dashboard");
+    setLoading(true);
+    try {
+      const { data, error: dbError } = await supabase
+        .from("students")
+        .select("*")
+        .eq("roll", cleanRoll)
+        .eq("password", password)
+        .maybeSingle();
+
+      if (dbError) {
+        setError(dbError.message);
+        return;
+      }
+
+      if (!data) {
+        setError("Invalid roll number or password.");
+        return;
+      }
+
+      setAuth({ role: "student", user: data });
+      navigate("/student/dashboard");
+    } catch (err) {
+      console.error("Student login error:", err);
+      setError("Failed to connect to Supabase.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSignUp = (e) => {
+  const handleSignUp = async (e) => {
     e.preventDefault();
     setError("");
     const cleanRoll = regRoll.trim();
@@ -54,34 +77,58 @@ export default function StudentLogin() {
       return;
     }
 
-    const exists = state.students.some(
-      (s) => s.roll === cleanRoll || s.email.toLowerCase() === cleanEmail
-    );
-
-    if (exists) {
-      setError("A student with this roll number or email already exists.");
+    if (!supabase) {
+      setError("Supabase is not configured. Check your .env file.");
       return;
     }
 
-    const newStudent = {
-      roll: cleanRoll,
-      name: regName.trim(),
-      email: cleanEmail,
-      dept: state.selectedDept,
-      session: regSession.trim() || state.context.session,
-      password: regPassword,
-      enrolledCourses: [],
-      attendance: {},
-      comments: {},
-    };
+    setLoading(true);
+    try {
+      const { data: existing, error: checkError } = await supabase
+        .from("students")
+        .select("id")
+        .or(`roll.eq.${cleanRoll},email.eq.${cleanEmail}`)
+        .maybeSingle();
 
-    setState((prev) => ({
-      ...prev,
-      students: [...prev.students, newStudent],
-    }));
+      if (checkError) {
+        setError(checkError.message);
+        return;
+      }
 
-    setAuth({ role: "student", user: newStudent });
-    navigate("/student/dashboard");
+      if (existing) {
+        setError("A student with this roll number or email already exists.");
+        return;
+      }
+
+      const { data: created, error: insertError } = await supabase
+        .from("students")
+        .insert([
+          {
+            roll: cleanRoll,
+            name: regName.trim(),
+            email: cleanEmail,
+            department: state.selectedDept,
+            session: regSession.trim() || state.context.session,
+            password: regPassword,
+          },
+        ])
+        .select()
+        .single();
+
+      if (insertError) {
+        setError(insertError.message || "Could not create student account.");
+        return;
+      }
+
+      await syncFromSupabase();
+      setAuth({ role: "student", user: created });
+      navigate("/student/dashboard");
+    } catch (err) {
+      console.error("Student signup error:", err);
+      setError("Failed to save student to Supabase.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -137,9 +184,10 @@ export default function StudentLogin() {
             <button
               className="stu-btn"
               type="submit"
+              disabled={loading}
               style={{ width: "100%", marginTop: "22px" }}
             >
-              Sign in
+              {loading ? "Signing in..." : "Sign in"}
             </button>
 
             <button
@@ -239,9 +287,10 @@ export default function StudentLogin() {
             <button
               className="stu-btn"
               type="submit"
+              disabled={loading}
               style={{ width: "100%", marginTop: "22px" }}
             >
-              Create Account
+              {loading ? "Creating account..." : "Create Account"}
             </button>
 
             <button

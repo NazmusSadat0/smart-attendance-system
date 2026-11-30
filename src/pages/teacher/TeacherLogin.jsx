@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
+import { supabase } from "../../lib/supabase";
 import "../../styles/teacher.css";
 
 export default function TeacherLogin() {
-  const { state, setState, setAuth } = useApp();
+  const { state, setAuth, syncFromSupabase } = useApp();
   const navigate = useNavigate();
 
   const [isSignUp, setIsSignUp] = useState(false);
@@ -19,59 +20,110 @@ export default function TeacherLogin() {
 
   const [message, setMessage] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setMessage("");
     setIsSuccess(false);
 
-    const cleanId = teacherId.trim();
-    const foundTeacher = state.teachers.find(
-      (t) => t.id.toLowerCase() === cleanId.toLowerCase() && t.password === password
-    );
-
-    if (!foundTeacher) {
-      setMessage("Invalid Teacher ID or password.");
+    if (!supabase) {
+      setMessage("Supabase is not configured. Check your .env file.");
       return;
     }
 
-    setAuth({ role: "teacher", user: foundTeacher });
-    navigate("/teacher/dashboard");
+    setLoading(true);
+    try {
+      const cleanId = teacherId.trim();
+
+      const { data, error } = await supabase
+        .from("teachers")
+        .select("*")
+        .ilike("teacher_code", cleanId)
+        .eq("password", password)
+        .maybeSingle();
+
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+
+      if (!data) {
+        setMessage("Invalid Teacher ID or password.");
+        return;
+      }
+
+      setAuth({ role: "teacher", user: data });
+      navigate("/teacher/dashboard");
+    } catch (err) {
+      console.error("Teacher login error:", err);
+      setMessage("Failed to connect to Supabase.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSignUp = (e) => {
+  const handleSignUp = async (e) => {
     e.preventDefault();
     setMessage("");
     setIsSuccess(false);
 
-    const cleanCode = regId.trim().toUpperCase();
-    const cleanEmail = regEmail.trim().toLowerCase();
-
-    const exists = state.teachers.some(
-      (t) => t.id.toLowerCase() === cleanCode.toLowerCase() || t.email.toLowerCase() === cleanEmail
-    );
-
-    if (exists) {
-      setMessage("A teacher account with this ID or email already exists.");
+    if (!supabase) {
+      setMessage("Supabase is not configured. Check your .env file.");
       return;
     }
 
-    const newTeacher = {
-      id: cleanCode,
-      name: regName.trim(),
-      email: cleanEmail,
-      password: regPassword,
-    };
+    setLoading(true);
+    try {
+      const cleanCode = regId.trim().toUpperCase();
+      const cleanEmail = regEmail.trim().toLowerCase();
 
-    setState((prev) => ({
-      ...prev,
-      teachers: [...prev.teachers, newTeacher],
-    }));
+      const { data: existing, error: checkError } = await supabase
+        .from("teachers")
+        .select("id")
+        .or(`teacher_code.eq.${cleanCode},email.eq.${cleanEmail}`)
+        .maybeSingle();
 
-    setIsSuccess(true);
-    setMessage("Account created! Signing you in...");
-    setAuth({ role: "teacher", user: newTeacher });
-    navigate("/teacher/dashboard");
+      if (checkError) {
+        setMessage(checkError.message);
+        return;
+      }
+
+      if (existing) {
+        setMessage("A teacher account with this ID or email already exists.");
+        return;
+      }
+
+      const { data: created, error: insertError } = await supabase
+        .from("teachers")
+        .insert([
+          {
+            teacher_code: cleanCode,
+            name: regName.trim(),
+            email: cleanEmail,
+            department: state.selectedDept,
+            password: regPassword,
+          },
+        ])
+        .select()
+        .single();
+
+      if (insertError) {
+        setMessage(insertError.message || "Could not create teacher account.");
+        return;
+      }
+
+      await syncFromSupabase();
+      setIsSuccess(true);
+      setMessage("Account created! Signing you in...");
+      setAuth({ role: "teacher", user: created });
+      navigate("/teacher/dashboard");
+    } catch (err) {
+      console.error("Teacher signup error:", err);
+      setMessage("Failed to save teacher to Supabase.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -120,8 +172,8 @@ export default function TeacherLogin() {
               <p className={`teacher-message ${isSuccess ? "success" : ""}`}>{message}</p>
             )}
 
-            <button type="submit" className="teacher-primary-btn">
-              Login
+            <button type="submit" className="teacher-primary-btn" disabled={loading}>
+              {loading ? "Signing in..." : "Login"}
             </button>
           </form>
         ) : (
@@ -179,8 +231,8 @@ export default function TeacherLogin() {
               <p className={`teacher-message ${isSuccess ? "success" : ""}`}>{message}</p>
             )}
 
-            <button type="submit" className="teacher-primary-btn">
-              Create Teacher Account
+            <button type="submit" className="teacher-primary-btn" disabled={loading}>
+              {loading ? "Creating account..." : "Create Teacher Account"}
             </button>
           </form>
         )}
