@@ -409,3 +409,41 @@ html, body, #root {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* Force dark background across Admin main workspace */
+.admin-main,
+.admin-content,
+.content-area,
+main.main-content,
+.admin-layout > main,
+.admin-layout > div:last-child {
+  background-color: #09120e !important;
+  color: #e6f2ed !important;
+}
+
+.admin-main .card,
+.admin-main .panel,
+.admin-main .table-wrap,
+.admin-main .table-container,
+.admin-main table {
+  background-color: #101e18 !important;
+  color: #e6f2ed !important;
+  border-color: #1e3a2f !important;
+}
+
+.admin-main tbody tr {
+  background-color: #101e18 !important;
+  color: #e6f2ed !important;
+}
+
+.admin-main tbody tr:hover {
+  background-color: #162921 !important;
+}
+
+.admin-main input,
+.admin-main select,
+.admin-main textarea {
+  background-color: #0b1612 !important;
+  color: #f0fdf4 !important;
+  border-color: #244739 !important;
+}
