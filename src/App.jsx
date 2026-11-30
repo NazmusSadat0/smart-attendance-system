@@ -1,9 +1,10 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AppProvider } from "./context/AppContext";
+import { AppProvider, useApp } from "./context/AppContext";
 
 import Landing from "./pages/Landing";
 
 // Admin Pages
+import AdminLogin from "./pages/admin/AdminLogin";
 import AdminSetup from "./pages/admin/AdminSetup";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminCourses from "./pages/admin/AdminCourses";
@@ -22,18 +23,40 @@ import TeacherReports from "./pages/teacher/TeacherReports";
 import StudentLogin from "./pages/student/StudentLogin";
 import StudentDashboard from "./pages/student/StudentDashboard";
 
-import "./styles/dark-theme.css";
+function RequireAdmin({ children }) {
+  const { auth } = useApp();
+  if (auth?.role !== "admin") {
+    return <Navigate to="/admin/login" replace />;
+  }
+  return children;
+}
 
 export default function App() {
   return (
     <AppProvider>
       <BrowserRouter>
         <Routes>
+          {/* Main Department & Role Selector */}
           <Route path="/" element={<Landing />} />
 
           {/* Admin Routes */}
-          <Route path="/admin/setup" element={<AdminSetup />} />
-          <Route path="/admin" element={<AdminLayout />}>
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route
+            path="/admin/setup"
+            element={
+              <RequireAdmin>
+                <AdminSetup />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <AdminLayout />
+              </RequireAdmin>
+            }
+          >
             <Route index element={<Navigate to="courses" replace />} />
             <Route path="courses" element={<AdminCourses />} />
             <Route path="teachers" element={<AdminTeachers />} />
@@ -45,12 +68,15 @@ export default function App() {
           <Route path="/teacher/login" element={<TeacherLogin />} />
           <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
           <Route path="/teacher/course/:code" element={<TeacherCourseDetails />} />
-          <Route path="/teacher/course/:code/attendance" element={<TakeAttendance />} />
-          <Route path="/teacher/course/:code/reports" element={<TeacherReports />} />
+          <Route path="/teacher/attendance" element={<TakeAttendance />} />
+          <Route path="/teacher/reports" element={<TeacherReports />} />
 
           {/* Student Routes */}
           <Route path="/student/login" element={<StudentLogin />} />
           <Route path="/student/dashboard" element={<StudentDashboard />} />
+
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AppProvider>
