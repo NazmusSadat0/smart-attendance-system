@@ -447,3 +447,64 @@ main.main-content,
   color: #f0fdf4 !important;
   border-color: #244739 !important;
 }
+
+:root {
+  --bg-canvas: #09120e;
+  --bg-surface: #101e18;
+  --bg-inset: #0b1612;
+  --border-subtle: #1e3a2f;
+  --border-strong: #244739;
+  --text-primary: #e6f2ed;
+  --text-muted: #8fb3a3;
+  --accent-emerald: #22c55e;
+  --accent-emerald-bright: #4ade80;
+}
+
+html,
+body,
+#root {
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+  min-height: 100vh;
+}
+
+/* Student Login & Student Dashboard */
+.stu-login,
+.stu-login-form-wrap,
+.stu-dashboard,
+.student-page,
+.student-shell,
+.student-main,
+.student-content,
+.stu-card,
+.stu-panel,
+.stu-box,
+.stu-section {
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+}
+
+.stu-login-form-wrap form,
+.stu-card,
+.stu-panel,
+.stu-stat-card,
+.stu-course-card,
+.stu-table-wrap,
+.stu-modal {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* Shared form controls & tables across Student, Teacher, and Admin */
+:is(.stu-login, .stu-dashboard, .student-page, .teacher-page, .admin-layout, .admin-main) :is(input, select, textarea) {
+  background-color: var(--bg-inset) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+}
+
+:is(.stu-login, .stu-dashboard, .student-page, .teacher-page, .admin-layout, .admin-main) :is(table, thead, tbody, tr, th, td) {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
